@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Índice audiovisual de El Quijote · Lista PLSQJDQsnehkk</title>
+  <meta name="description" content="Referencia clasificada por capítulos de El Quijote I (1605) y II (1615) con los vídeos de la lista de reproducción PLSQJDQsnehkk de Jesús G. Maestro.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="hero-kicker">Referencia audiovisual · Lista YouTube <code>PLSQJDQsnehkk</code></div>
+      <h1>El Quijote por capítulos</h1>
+      <p class="hero-subtitle">
+        Clasificación de los vídeos de la lista
+        <a id="playlist-link" href="https://www.youtube.com/playlist?list=PLSQJDQsnehkk" target="_blank" rel="noopener noreferrer">
+          La edición del Quijote propuesta por Jesús G. Maestro
+        </a>
+        según el prólogo o capítulo de <strong>El Quijote I (1605)</strong> y <strong>El Quijote II (1615)</strong>.
+      </p>
+
+      <div class="stats-grid" id="stats-grid" aria-label="Resumen de cobertura">
+        <!-- Rellenado dinámicamente por app.js -->
+      </div>
+    </div>
+  </header>
+
+  <nav class="controls-bar" aria-label="Filtros y navegación">
+    <div class="container controls-inner">
+      <div class="tabs" role="tablist" aria-label="Secciones de la obra">
+        <button class="tab active" role="tab" aria-selected="true" data-tab="part-1">
+          El Quijote I <span class="tab-count" id="count-part-1"></span>
+        </button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="part-2">
+          El Quijote II <span class="tab-count" id="count-part-2"></span>
+        </button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="both">
+          I y II juntos
+        </button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="other">
+          Otros vídeos <span class="tab-count" id="count-other"></span>
+        </button>
+      </div>
+
+      <div class="filter-row">
+        <div class="status-pills" id="status-pills" role="group" aria-label="Filtrar por disponibilidad">
+          <button class="pill active" data-status="all">Todos</button>
+          <button class="pill" data-status="disponible">Disponibles</button>
+          <button class="pill" data-status="proximamente">Próximamente</button>
+        </div>
+
+        <div class="status-pills hidden" id="other-pills" role="group" aria-label="Filtrar tipo de vídeo">
+          <button class="pill active" data-other-cat="all">Todos</button>
+          <button class="pill" data-other-cat="conferencia">Conferencias y ensayos</button>
+          <button class="pill" data-other-cat="entrevista">Entrevistas y coloquios</button>
+          <button class="pill" data-other-cat="difusion">Difusión y avisos</button>
+        </div>
+
+        <label class="search-box" aria-label="Buscar capítulo o vídeo">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Buscar capítulo (ej. 6, VI, prólogo, Marcela, libertad)…"
+            autocomplete="off"
+          >
+        </label>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container main-content" id="app-root">
+    <p class="loading-msg">Cargando catálogo de capítulos…</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        Fuente: lista de YouTube
+        <a id="footer-playlist-link" href="https://www.youtube.com/playlist?list=PLSQJDQsnehkk" target="_blank" rel="noopener noreferrer">PLSQJDQsnehkk</a>
+        · Clasificación generada desde transcripciones / Gemini con <code>scripts/sync_playlist.py</code>.
+      </div>
+      <div id="last-updated" class="muted"></div>
+    </div>
+  </footer>
+
+  <script src="data/catalog.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
