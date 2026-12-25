@@ -75,7 +75,7 @@
         pct: totalPct,
       },
       {
-        label: "Lista completa PLSQJDQsnehkk",
+        label: "Vídeos en la lista de reproducción",
         main: `${st.total_playlist_videos}`,
         sub: `vídeos (${st.other_videos} generales / difusión)`,
         pct: 100,
@@ -102,11 +102,13 @@
     document.getElementById("count-other").textContent = String(st.other_videos);
 
     const plUrl = catalog.playlist?.url || "https://www.youtube.com/playlist?list=PLSQJDQsnehkk";
-    const plTitle = catalog.playlist?.title || "PLSQJDQsnehkk";
+    const plTitle = catalog.playlist?.title || "La edición del Quijote propuesta por Jesús G. Maestro";
     const link = document.getElementById("playlist-link");
     link.href = plUrl;
     link.textContent = plTitle;
-    document.getElementById("footer-playlist-link").href = plUrl;
+    const footerLink = document.getElementById("footer-playlist-link");
+    footerLink.href = plUrl;
+    footerLink.textContent = plTitle;
 
     if (catalog.generated_at) {
       const dt = new Date(catalog.generated_at);
@@ -299,7 +301,9 @@
     section.appendChild(
       el("div", { class: "part-header" }, [
         el("div", {}, [
-          el("h2", { text: "Otros vídeos de la lista PLSQJDQsnehkk" }),
+          el("h2", {
+            text: `Otros vídeos de «${state.catalog?.playlist?.title || "La edición del Quijote propuesta por Jesús G. Maestro"}»`,
+          }),
           el("p", {
             class: "part-subtitle",
             text: "Presentaciones, conferencias, entrevistas y avisos editoriales no ligados a un capítulo único.",

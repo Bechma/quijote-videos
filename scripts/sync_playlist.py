@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-Sincroniza la lista de reproducción de YouTube (por defecto PLSQJDQsnehkk)
-sobre la edición del Quijote de Jesús G. Maestro, obtiene metadatos y
-transcripciones (o consulta opcionalmente a la API de Gemini) y clasifica cada
-vídeo en el prólogo o capítulo correspondiente de El Quijote I (1605) y II (1615).
+Sincroniza la lista de reproducción de YouTube «La edición del Quijote propuesta
+por Jesús G. Maestro», obtiene metadatos y transcripciones (subtítulos de YouTube,
+transcripción local con Cohere Transcribe 2 y/o consulta opcional a la API de
+Gemini) y clasifica cada vídeo en el prólogo o capítulo correspondiente de
+El Quijote I (1605) y II (1615).
 
 Genera:
   - data/playlist_raw.json   (caché de vídeos, descripciones y transcripciones)
@@ -20,7 +21,11 @@ import html as html_mod
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -37,8 +42,10 @@ GEMINI_CACHE_PATH = DATA_DIR / "gemini_cache.json"
 OVERRIDES_PATH = DATA_DIR / "overrides.json"
 CATALOG_JSON_PATH = DATA_DIR / "catalog.json"
 CATALOG_JS_PATH = DATA_DIR / "catalog.js"
+LOCAL_TRANSCRIBER_SCRIPT = ROOT_DIR / "scripts" / "transcribe_local.mjs"
 
 DEFAULT_PLAYLIST_ID = "PLSQJDQsnehkk"
+DEFAULT_PLAYLIST_NAME = "La edición del Quijote propuesta por Jesús G. Maestro"
 DEFAULT_GEMINI_MODEL = "gemini-helium"
 
 WEB_HEADERS = {
@@ -674,7 +681,7 @@ def classify_with_gemini(
         data=body,
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=90) as resp:
+    with urllib.request.urlopen(req, timeout=35) as resp:
         res = json.loads(resp.read().decode("utf-8"))
 
     raw_text = (
@@ -833,14 +840,111 @@ def build_catalog(
     }
 
 
+def local_transcriber_available() -> bool:
+    """Check if Node, ffmpeg, yt-dlp/uvx and T3 Code's Cohere Transcribe 2 are ready."""
+    if not LOCAL_TRANSCRIBER_SCRIPT.exists():
+        return False
+    if not shutil.which("node") or not shutil.which("ffmpeg"):
+        return False
+    if not shutil.which("yt-dlp") and not shutil.which("uvx"):
+        return False
+    try:
+        proc = subprocess.run(
+            ["node", str(LOCAL_TRANSCRIBER_SCRIPT), "--check"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
+def transcribe_videos_locally(videos_to_transcribe: list[dict[str, Any]]) -> int:
+    """Download audio for given videos and transcribe them locally with Cohere Transcribe 2."""
+    if not videos_to_transcribe:
+        return 0
+    if not local_transcriber_available():
+        print(
+            "AVISO: Transcripción local con Cohere Transcribe 2 no disponible en esta máquina "
+            "(se omite; en GitHub Actions se usan los subtítulos de YouTube y la caché).",
+            file=sys.stderr,
+        )
+        return 0
+
+    ytdlp_cmd = ["yt-dlp"] if shutil.which("yt-dlp") else ["uvx", "yt-dlp"]
+    print(f"Transcribiendo {len(videos_to_transcribe)} vídeos localmente con Cohere Transcribe 2...")
+    updated = 0
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        audio_paths: list[str] = []
+        by_stem: dict[str, dict[str, Any]] = {}
+
+        for v in videos_to_transcribe:
+            vid = v["video_id"]
+            out_tpl = str(tmp_dir / f"{vid}.%(ext)s")
+            for attempt in range(3):
+                cmd = [
+                    *ytdlp_cmd,
+                    "-q",
+                    "--no-warnings",
+                    "--no-playlist",
+                    "-f",
+                    "bestaudio/best",
+                    "-o",
+                    out_tpl,
+                    f"https://www.youtube.com/watch?v={vid}",
+                ]
+                r = subprocess.run(cmd, capture_output=True)
+                matched = list(tmp_dir.glob(f"{vid}.*"))
+                if r.returncode == 0 and matched:
+                    audio_paths.append(str(matched[0]))
+                    by_stem[vid] = v
+                    break
+                time.sleep(1.5)
+            else:
+                print(f"  [Cohere] No se pudo descargar el audio de {vid}", file=sys.stderr)
+
+        if not audio_paths:
+            return 0
+
+        proc = subprocess.run(
+            ["node", str(LOCAL_TRANSCRIBER_SCRIPT), "--lang", "es", *audio_paths],
+            capture_output=True,
+            text=True,
+        )
+        if proc.stderr:
+            sys.stderr.write(proc.stderr)
+        if proc.returncode != 0:
+            print("AVISO: Falló la transcripción local con Cohere Transcribe 2.", file=sys.stderr)
+            return 0
+
+        payload = json.loads(proc.stdout)
+        backend = payload.get("backend", "local")
+        for p, info in payload.get("results", {}).items():
+            vid = Path(p).stem
+            text = (info.get("text") or "").strip()
+            if vid in by_stem and text:
+                by_stem[vid]["transcript"] = text
+                by_stem[vid]["transcript_lang"] = info.get("language") or "es"
+                by_stem[vid]["transcript_kind"] = f"cohere_transcribe_2 ({backend})"
+                updated += 1
+
+    return updated
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Sincroniza una lista de reproducción de YouTube sobre El Quijote y clasifica sus vídeos por capítulo."
+        description=(
+            f"Sincroniza la lista de YouTube «{DEFAULT_PLAYLIST_NAME}» "
+            "y clasifica sus vídeos por capítulo de El Quijote."
+        )
     )
     parser.add_argument(
         "--playlist-id",
         default=DEFAULT_PLAYLIST_ID,
-        help=f"Identificador de la lista de YouTube (por defecto: {DEFAULT_PLAYLIST_ID})",
+        help="Identificador de la lista de YouTube (por defecto la lista de El Quijote de Jesús G. Maestro).",
     )
     parser.add_argument(
         "--refresh",
@@ -851,6 +955,17 @@ def main() -> int:
         "--offline",
         action="store_true",
         help="No consultar YouTube; usar solo data/playlist_raw.json existente.",
+    )
+    parser.add_argument(
+        "--local-transcribe",
+        choices=["auto", "force", "off"],
+        default="auto",
+        help=(
+            "Transcripción local de audio con Cohere Transcribe 2 (si está disponible en la máquina): "
+            "'auto' (solo vídeos sin subtítulos en YouTube), "
+            "'force' (transcribe localmente los vídeos recién descargados aunque tengan subtítulos), "
+            "'off' (desactivado)."
+        ),
     )
     parser.add_argument(
         "--gemini",
@@ -886,13 +1001,13 @@ def main() -> int:
             return 1
         playlist_meta = {
             "playlist_id": args.playlist_id,
-            "title": "La edición del Quijote propuesta por Jesús G. Maestro",
+            "title": DEFAULT_PLAYLIST_NAME,
             "url": f"https://www.youtube.com/playlist?list={args.playlist_id}",
             "available_videos": len(cached_raw),
         }
         videos = cached_raw
     else:
-        print(f"Consultando lista de reproducción {args.playlist_id}...")
+        print(f"Consultando lista de reproducción «{DEFAULT_PLAYLIST_NAME}»...")
         playlist_meta, playlist_items = fetch_playlist_items(args.playlist_id)
         print(f"Lista: «{playlist_meta['title']}» ({len(playlist_items)} vídeos disponibles)")
 
@@ -925,6 +1040,21 @@ def main() -> int:
                 merged[fv["video_id"]] = fv
 
         videos = [merged[it["video_id"]] for it in playlist_items]
+
+        # Local Cohere Transcribe 2 fallback (or forced mode)
+        if args.local_transcribe != "off":
+            fetched_ids = {it["video_id"] for it in to_fetch}
+            need_local = [
+                v
+                for v in videos
+                if (
+                    (args.local_transcribe == "auto" and not v.get("transcript"))
+                    or (args.local_transcribe == "force" and (v["video_id"] in fetched_ids or args.refresh))
+                )
+            ]
+            if need_local:
+                transcribe_videos_locally(need_local)
+
         with RAW_CACHE_PATH.open("w", encoding="utf-8") as f:
             json.dump(videos, f, ensure_ascii=False, indent=2)
 
@@ -941,6 +1071,8 @@ def main() -> int:
 
     classifications: dict[str, dict[str, Any]] = {}
     gemini_updated = False
+    gemini_consecutive_errors = 0
+    gemini_aborted = False
 
     for v in videos:
         vid = v["video_id"]
@@ -972,7 +1104,7 @@ def main() -> int:
             if vid in gemini_cache and not args.refresh:
                 classifications[vid] = gemini_cache[vid]
                 continue
-            if gemini_key:
+            if gemini_key and not gemini_aborted:
                 try:
                     print(f"  [Gemini] Analizando {vid}: {v.get('title', '')[:60]}...")
                     g_cls = classify_with_gemini(
@@ -983,10 +1115,18 @@ def main() -> int:
                     )
                     gemini_cache[vid] = g_cls
                     gemini_updated = True
+                    gemini_consecutive_errors = 0
                     classifications[vid] = g_cls
                     continue
                 except Exception as exc:
+                    gemini_consecutive_errors += 1
                     print(f"  [Gemini] Error con {vid}: {exc}", file=sys.stderr)
+                    if gemini_consecutive_errors >= 3:
+                        gemini_aborted = True
+                        print(
+                            "  [Gemini] 3 errores consecutivos; se omite Gemini para el resto de esta ejecución.",
+                            file=sys.stderr,
+                        )
 
         classifications[vid] = local_cls
 

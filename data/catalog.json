@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T18:23:44Z",
+  "generated_at": "2026-12-25T18:56:24Z",
   "playlist": {
     "playlist_id": "PLSQJDQsnehkk",
     "title": "La edición del Quijote propuesta por Jesús G. Maestro",
@@ -16,7 +16,7 @@
     "part_2_total": 75,
     "total_covered": 7,
     "total_entries": 128,
-    "videos_with_transcript": 41
+    "videos_with_transcript": 45
   },
   "parts": [
     {
@@ -1886,9 +1886,9 @@
       "evidence_source": null,
       "evidence": "",
       "summary": "Todos los vídeos sobre Cervantes, \nel Quijote y su literatura\nhttps://jesusgmaestro.blogspot.com/2026/10/todos-los-videos-sobre-cervantes-el.html",
-      "has_transcript": false,
-      "transcript_lang": null,
-      "transcript_excerpt": ""
+      "has_transcript": true,
+      "transcript_lang": "es",
+      "transcript_excerpt": "Ya ha salido la edición del Quijote que hemos publicado en HarperCollins y que reproduce la versión que Francisco Rodríguez Marín publicó hace más de 100 años. La edición de Francisco Rodríguez Marín es hoy día prácticamente inencontrable. Salvo en algunas librerías de viejo, no la pueden encontrar. Fue una edición compuesta nada menos que por ocho tomos, ocho volúmenes, ocho espesos volúmenes donde se encontraba…"
     },
     {
       "video_id": "9RxGkotlA9U",
@@ -2000,9 +2000,9 @@
       "evidence_source": null,
       "evidence": "",
       "summary": "",
-      "has_transcript": false,
-      "transcript_lang": null,
-      "transcript_excerpt": ""
+      "has_transcript": true,
+      "transcript_lang": "es",
+      "transcript_excerpt": "Algunas personas me preguntan si esta edición del Quijote, el ingenioso hidalgo Don Quijote de la Mancha, lleva notas o no. Esta edición del Quijote lo que lleva es una introducción, crítica y panorámica. Las notas se dan capítulo a capítulo en una serie de vídeos dedicados específicamente a comentar y explicar esta edición. De tal manera que lo que ustedes llaman notas a pie de página, no diré que en cierta manera…"
     },
     {
       "video_id": "rXtcuLphGX8",
@@ -2304,9 +2304,9 @@
       "evidence_source": null,
       "evidence": "",
       "summary": "El ingenioso hidalgo don Quijote de la Mancha de Miguel de Cervantes.\nEdición completa fiel al original cervantino con introducción crítica de Jesús G. Maestro.",
-      "has_transcript": false,
-      "transcript_lang": null,
-      "transcript_excerpt": ""
+      "has_transcript": true,
+      "transcript_lang": "es",
+      "transcript_excerpt": "El Quijote de Cervantes es realmente un libro en el que está el genoma de la literatura universal. En esto yo he insistido muchas veces porque antes del Quijote y después del Quijote hay una auténtica diferencia en la historia de la literatura. E insisto que si en una obra literaria está el ADN de la literatura universal, esta obra es El Quijote."
     },
     {
       "video_id": "FIRDOaqyAEo",
@@ -2380,9 +2380,9 @@
       "evidence_source": null,
       "evidence": "",
       "summary": "",
-      "has_transcript": false,
-      "transcript_lang": null,
-      "transcript_excerpt": ""
+      "has_transcript": true,
+      "transcript_lang": "es",
+      "transcript_excerpt": "Como lo prometido es deuda, aquí tienen lo prometido. Aquí está la edición del Quijote que yo les prometo para este año. Ya está disponible en preventa en Amazon. Es la edición que yo considero mejor de cuantas hay sobre el Quijote de Cervantes. Y es sin duda la mejor porque es fiel al original cervantino, no cambia, ni suprime, ni amputa absolutamente nada del texto original y lo contiene todo. Todo lo que es…"
     },
     {
       "video_id": "vIsmRpHYOs0",
