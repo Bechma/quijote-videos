@@ -39,7 +39,7 @@ CATALOG_JSON_PATH = DATA_DIR / "catalog.json"
 CATALOG_JS_PATH = DATA_DIR / "catalog.js"
 
 DEFAULT_PLAYLIST_ID = "PLSQJDQsnehkk"
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-helium"
 
 WEB_HEADERS = {
     "User-Agent": (

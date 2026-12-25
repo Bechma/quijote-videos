@@ -40,7 +40,7 @@ GEMINI_API_KEY="tu_clave" python3 scripts/sync_playlist.py --gemini all
 GEMINI_API_KEY="tu_clave" python3 scripts/sync_playlist.py --gemini video
 ```
 
-Las respuestas de Gemini se guardan en `data/gemini_cache.json` para no repetir llamadas sobre vídeos ya procesados. Puedes cambiar el modelo con `--gemini-model` (por defecto `gemini-2.5-flash`).
+Las respuestas de Gemini se guardan en `data/gemini_cache.json` para no repetir llamadas sobre vídeos ya procesados. Puedes cambiar el modelo con `--gemini-model` (por defecto `gemini-helium`, o cualquier otro ID actual de la API de Gemini como `gemini-4-neon`, `gemini-4-carbon` o `gemini-3.8-flash`).
 
 ### 3. Correcciones manuales (`data/overrides.json`)
 
