@@ -12,7 +12,6 @@ Los capítulos que todavía no tienen vídeo en la lista aparecen marcados como 
 - `data/quijote_structure.json` — Estructura completa de *El Quijote* I (Prólogo + 52 capítulos) y II (Prólogo + 74 capítulos) con sus epígrafes originales de Cervantes.
 - `data/overrides.json` — Anulaciones manuales opcionales por `video_id`.
 - `data/catalog.json` y `data/catalog.js` — Catálogo generado que consume la web.
-- `.github/workflows/sync-playlist.yml` — Workflow de GitHub Actions para actualizar la lista semanalmente o bajo demanda.
 
 ## Actualizar la referencia
 
@@ -68,7 +67,8 @@ Si quieres fijar o corregir manualmente la asignación de un vídeo concreto, a�
 
 ## Publicar en GitHub Pages
 
-1. En **Settings → Pages → Build and deployment**:
-   - **Source**: *Deploy from a branch*
-   - **Branch**: `main`, carpeta `/ (root)`
-2. El workflow `.github/workflows/sync-playlist.yml` se ejecuta semanalmente o de forma manual desde **Actions** (con opción opcional `use_gemini` si deseas activar la consulta a Gemini).
+En **Settings → Pages → Build and deployment**:
+- **Source**: *Deploy from a branch*
+- **Branch**: `main`, carpeta `/ (root)`
+
+Para actualizar la página cuando se añadan nuevos vídeos, ejecuta `python3 scripts/sync_playlist.py` en local y haz commit y push de los archivos actualizados en `data/`.
