@@ -7,8 +7,8 @@ Los capítulos que todavía no tienen vídeo en la lista aparecen marcados como 
 ## Estructura del proyecto
 
 - `index.html`, `styles.css`, `app.js`, `.nojekyll` — Web estática lista para GitHub Pages (también funciona abriendo `index.html` directamente en el navegador).
-- `scripts/sync_playlist.py` — Descarga los vídeos nuevos de la lista *La edición del Quijote propuesta por Jesús G. Maestro*, obtiene metadatos y transcripciones (subtítulos de YouTube y/o transcripción local con **Cohere Transcribe 2**), clasifica los vídeos y regenera `data/catalog.json` y `data/catalog.js`.
-- `scripts/transcribe_local.mjs` — Transcriptor local de audio con **Cohere Transcribe 2** (`cohere-transcribe-2.0-Q8_0.gguf` + `transcribe-cpp` instalados por T3 Code en la máquina local, con aceleración GPU Vulkan).
+- `scripts/sync_playlist.py` — Descarga los vídeos nuevos de la lista *La edición del Quijote propuesta por Jesús G. Maestro*, obtiene metadatos y transcripciones (subtítulos de YouTube y/o transcripción local con el modelo ASR de T3 Code), clasifica los vídeos y regenera `data/catalog.json` y `data/catalog.js`.
+- `scripts/transcribe_local.mjs` — Transcriptor local de audio con `transcribe-cpp` que detecta automáticamente el modelo ASR `.gguf` configurado en T3 Code (como **Cohere Transcribe 2** o **Parakeet Ultra**, ignorando modelos VAD).
 - `data/quijote_structure.json` — Estructura completa de *El Quijote* I (Prólogo + 52 capítulos) y II (Prólogo + 74 capítulos) con sus epígrafes originales de Cervantes.
 - `data/overrides.json` — Anulaciones manuales opcionales por `video_id`.
 - `data/catalog.json` y `data/catalog.js` — Catálogo generado que consume la web.
@@ -17,7 +17,7 @@ Los capítulos que todavía no tienen vídeo en la lista aparecen marcados como 
 
 Requiere **Python 3.10+** (biblioteca estándar, sin `pip install`).
 
-### 1. Sincronización estándar (transcripciones de YouTube + Cohere Transcribe 2 local si falta subtítulo)
+### 1. Sincronización estándar (transcripciones de YouTube + modelo ASR local si falta subtítulo)
 
 ```bash
 python3 scripts/sync_playlist.py
@@ -25,8 +25,8 @@ python3 scripts/sync_playlist.py
 
 El script solo descarga y procesa los vídeos nuevos de *La edición del Quijote propuesta por Jesús G. Maestro*:
 - Si el vídeo tiene subtítulos en YouTube, los extrae directamente.
-- Si el vídeo no tiene subtítulos y estás en una máquina con **Cohere Transcribe 2** (`~/.t3/userdata/speech/models/cohere-transcribe-2.0-Q8_0.gguf`), `ffmpeg` y `yt-dlp` (o `uvx`), descarga el audio temporalmente y lo transcribe en local automáticamente (`--local-transcribe auto`, activado por defecto).
-- Si quieres forzar la transcripción local con **Cohere Transcribe 2** incluso en vídeos que ya tenían subtítulos automáticos de YouTube:
+- Si el vídeo no tiene subtítulos y estás en una máquina con un modelo ASR `.gguf` en `~/.t3/userdata/speech/models/` (por ejemplo **Cohere Transcribe 2** o **Parakeet Ultra**), `ffmpeg` y `yt-dlp` (o `uvx`), descarga el audio temporalmente y lo transcribe en local automáticamente (`--local-transcribe auto`, activado por defecto).
+- Si quieres forzar la transcripción local incluso en vídeos que ya tenían subtítulos automáticos de YouTube:
 
 ```bash
 python3 scripts/sync_playlist.py --local-transcribe force --refresh

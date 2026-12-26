@@ -1,12 +1,19 @@
 #!/usr/bin/env node
 /**
- * Transcribe archivos de audio localmente usando el modelo Cohere Transcribe 2
- * (GGUF) y el runtime `transcribe-cpp` instalados por T3 Code en esta máquina.
+ * Transcribe archivos de audio localmente usando el modelo ASR (GGUF) y el
+ * runtime `transcribe-cpp` instalados por T3 Code en la máquina local
+ * (por ejemplo Cohere Transcribe 2, Parakeet Ultra u otro modelo ASR compatible).
  *
  * Uso:
  *   node scripts/transcribe_local.mjs <ruta_audio_1> [ruta_audio_2 ...] [--lang es]
+ *   node scripts/transcribe_local.mjs --check
  *
- * Salida por stdout: JSON con { model, backend, results: { "<ruta>": { text, language, durationMs } } }
+ * Variables de entorno opcionales:
+ *   LOCAL_TRANSCRIBE_MODEL   Ruta explícita a un modelo .gguf
+ *   COHERE_TRANSCRIBE_MODEL  Alias heredado de LOCAL_TRANSCRIBE_MODEL
+ *   TRANSCRIBE_CPP_PATH      Ruta explícita a transcribe-cpp/dist/index.js
+ *
+ * Salida por stdout: JSON con { model, arch, variant, backend, results: { "<ruta>": { ... } } }
  */
 
 import { execFileSync } from "node:child_process";
@@ -14,6 +21,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+
+const NON_ASR_PATTERNS = ["silero-vad", "vad", "diarize", "pyannote", "langid", "turn"];
 
 function findTranscribeCppEntry() {
   if (process.env.TRANSCRIBE_CPP_PATH && fs.existsSync(process.env.TRANSCRIBE_CPP_PATH)) {
@@ -42,23 +51,65 @@ function findTranscribeCppEntry() {
   throw new Error("No se encontró el módulo transcribe-cpp dentro de ~/.t3/runtime/versions");
 }
 
-function findCohereModelPath() {
-  if (process.env.COHERE_TRANSCRIBE_MODEL && fs.existsSync(process.env.COHERE_TRANSCRIBE_MODEL)) {
-    return process.env.COHERE_TRANSCRIBE_MODEL;
+function readPreferredSpeechModelId() {
+  const settingsPath = path.join(os.homedir(), ".t3", "userdata", "settings.json");
+  if (!fs.existsSync(settingsPath)) return "";
+  try {
+    const parsed = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+    return typeof parsed.speechModelId === "string" ? parsed.speechModelId : "";
+  } catch {
+    return "";
+  }
+}
+
+function isNonAsrModel(filename) {
+  const lower = filename.toLowerCase();
+  return NON_ASR_PATTERNS.some((pat) => lower.includes(pat));
+}
+
+function findLocalAsrModelPath() {
+  const explicit = process.env.LOCAL_TRANSCRIBE_MODEL || process.env.COHERE_TRANSCRIBE_MODEL;
+  if (explicit && fs.existsSync(explicit)) {
+    return explicit;
   }
   const modelsDir = path.join(os.homedir(), ".t3", "userdata", "speech", "models");
   if (!fs.existsSync(modelsDir)) {
     throw new Error(`No se encontró ${modelsDir}`);
   }
-  const files = fs
+  const candidates = fs
     .readdirSync(modelsDir)
-    .filter((f) => f.toLowerCase().includes("cohere-transcribe") && f.endsWith(".gguf"))
+    .filter((f) => f.endsWith(".gguf") && !isNonAsrModel(f))
     .sort()
     .reverse();
-  if (files.length === 0) {
-    throw new Error(`No se encontró ningún modelo cohere-transcribe*.gguf en ${modelsDir}`);
+
+  if (candidates.length === 0) {
+    throw new Error(`No se encontró ningún modelo ASR .gguf en ${modelsDir}`);
   }
-  return path.join(modelsDir, files[0]);
+
+  // Prefer the model matching T3 Code's configured speechModelId when available
+  const preferredId = readPreferredSpeechModelId().toLowerCase();
+  if (preferredId) {
+    const tokens = preferredId
+      .split(/[/_-]+/)
+      .filter((t) => t.length >= 3 && t !== "gguf" && t !== "handy" && t !== "computer");
+    const matched = candidates.find((file) => {
+      const lower = file.toLowerCase();
+      return tokens.some((tok) => lower.includes(tok));
+    });
+    if (matched) {
+      return path.join(modelsDir, matched);
+    }
+  }
+
+  // Fallback priority: cohere-transcribe > parakeet > whisper > largest/newest candidate
+  for (const hint of ["cohere-transcribe", "parakeet", "whisper"]) {
+    const hit = candidates.find((f) => f.toLowerCase().includes(hint));
+    if (hit) {
+      return path.join(modelsDir, hit);
+    }
+  }
+
+  return path.join(modelsDir, candidates[0]);
 }
 
 function decodeToPcm16k(audioPath) {
@@ -95,8 +146,15 @@ async function main() {
       lang = rawArgs[++i];
     } else if (rawArgs[i] === "--check") {
       const entry = findTranscribeCppEntry();
-      const modelPath = findCohereModelPath();
-      console.log(JSON.stringify({ available: true, entry, modelPath }));
+      const modelPath = findLocalAsrModelPath();
+      console.log(
+        JSON.stringify({
+          available: true,
+          entry,
+          modelPath,
+          modelName: path.basename(modelPath),
+        })
+      );
       return;
     } else {
       files.push(rawArgs[i]);
@@ -109,7 +167,8 @@ async function main() {
   }
 
   const entryPath = findTranscribeCppEntry();
-  const modelPath = findCohereModelPath();
+  const modelPath = findLocalAsrModelPath();
+  const modelName = path.basename(modelPath);
   const transcribeCpp = await import(pathToFileURL(entryPath).href);
 
   // Route native library logs to stderr so stdout stays clean JSON
@@ -123,6 +182,8 @@ async function main() {
 
   const model = await transcribeCpp.TranscribeModel.load(modelPath);
   const backendName = model.backend || "local";
+  const archName = model.arch || "asr";
+  const variantName = model.variant || modelName;
   const session = model.createSession();
   const results = {};
 
@@ -139,7 +200,7 @@ async function main() {
         elapsedMs: Date.now() - t0,
       };
       process.stderr.write(
-        `[Cohere Transcribe 2] ${path.basename(filePath)}: ${results[filePath].audioSeconds}s audio -> ${text.length} chars en ${results[filePath].elapsedMs}ms\n`
+        `[${variantName} / ${backendName}] ${path.basename(filePath)}: ${results[filePath].audioSeconds}s audio -> ${text.length} chars en ${results[filePath].elapsedMs}ms\n`
       );
     }
   } finally {
@@ -150,7 +211,9 @@ async function main() {
   console.log(
     JSON.stringify(
       {
-        model: path.basename(modelPath),
+        model: modelName,
+        arch: archName,
+        variant: variantName,
         backend: backendName,
         results,
       },

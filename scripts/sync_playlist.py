@@ -2,7 +2,7 @@
 """
 Sincroniza la lista de reproducción de YouTube «La edición del Quijote propuesta
 por Jesús G. Maestro», obtiene metadatos y transcripciones (subtítulos de YouTube,
-transcripción local con Cohere Transcribe 2 y/o consulta opcional a la API de
+transcripción local con el modelo ASR de T3 Code y/o consulta opcional a la API de
 Gemini) y clasifica cada vídeo en el prólogo o capítulo correspondiente de
 El Quijote I (1605) y II (1615).
 
@@ -861,19 +861,19 @@ def local_transcriber_available() -> bool:
 
 
 def transcribe_videos_locally(videos_to_transcribe: list[dict[str, Any]]) -> int:
-    """Download audio for given videos and transcribe them locally with Cohere Transcribe 2."""
+    """Download audio for given videos and transcribe them locally with T3 Code's ASR model."""
     if not videos_to_transcribe:
         return 0
     if not local_transcriber_available():
         print(
-            "AVISO: Transcripción local con Cohere Transcribe 2 no disponible en esta máquina "
-            "(se omite; en GitHub Actions se usan los subtítulos de YouTube y la caché).",
+            "AVISO: Transcripción local ASR no disponible en esta máquina "
+            "(se usan los subtítulos de YouTube y la caché existente).",
             file=sys.stderr,
         )
         return 0
 
     ytdlp_cmd = ["yt-dlp"] if shutil.which("yt-dlp") else ["uvx", "yt-dlp"]
-    print(f"Transcribiendo {len(videos_to_transcribe)} vídeos localmente con Cohere Transcribe 2...")
+    print(f"Transcribiendo {len(videos_to_transcribe)} vídeos localmente con el modelo ASR disponible...")
     updated = 0
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -904,7 +904,7 @@ def transcribe_videos_locally(videos_to_transcribe: list[dict[str, Any]]) -> int
                     break
                 time.sleep(1.5)
             else:
-                print(f"  [Cohere] No se pudo descargar el audio de {vid}", file=sys.stderr)
+                print(f"  [ASR local] No se pudo descargar el audio de {vid}", file=sys.stderr)
 
         if not audio_paths:
             return 0
@@ -917,18 +917,19 @@ def transcribe_videos_locally(videos_to_transcribe: list[dict[str, Any]]) -> int
         if proc.stderr:
             sys.stderr.write(proc.stderr)
         if proc.returncode != 0:
-            print("AVISO: Falló la transcripción local con Cohere Transcribe 2.", file=sys.stderr)
+            print("AVISO: Falló la transcripción local.", file=sys.stderr)
             return 0
 
         payload = json.loads(proc.stdout)
         backend = payload.get("backend", "local")
+        variant = payload.get("variant") or payload.get("model") or "local_asr"
         for p, info in payload.get("results", {}).items():
             vid = Path(p).stem
             text = (info.get("text") or "").strip()
             if vid in by_stem and text:
                 by_stem[vid]["transcript"] = text
                 by_stem[vid]["transcript_lang"] = info.get("language") or "es"
-                by_stem[vid]["transcript_kind"] = f"cohere_transcribe_2 ({backend})"
+                by_stem[vid]["transcript_kind"] = f"{variant} ({backend})"
                 updated += 1
 
     return updated
@@ -961,7 +962,7 @@ def main() -> int:
         choices=["auto", "force", "off"],
         default="auto",
         help=(
-            "Transcripción local de audio con Cohere Transcribe 2 (si está disponible en la máquina): "
+            "Transcripción local de audio con el modelo ASR instalado en T3 Code (si está disponible): "
             "'auto' (solo vídeos sin subtítulos en YouTube), "
             "'force' (transcribe localmente los vídeos recién descargados aunque tengan subtítulos), "
             "'off' (desactivado)."
